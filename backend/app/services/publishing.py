@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import uuid
 from datetime import timedelta
@@ -22,13 +23,21 @@ from app.models import (
     User,
 )
 from app.publishing.base import PostPayload, PublisherAdapter, PublishError
+from app.publishing.devto import DevtoPublisher
+from app.publishing.ghost import GhostPublisher
+from app.publishing.hashnode import HashnodePublisher
+from app.publishing.kthedev import KthedevPublisher
 from app.publishing.native import NativePublisher
+from app.publishing.webhook import WebhookPublisher
 from app.publishing.wordpress import WordPressPublisher
 from app.security.crypto import decrypt_secret
 from app.services.render import render_project
 from app.services.validation import build_validation_report
 
 log = logging.getLogger(__name__)
+
+# Destinations that only ever receive drafts; publishing happens in that site's own admin.
+DRAFT_ONLY_PLATFORMS = {"kthedev"}
 
 
 async def build_payload(db: AsyncSession, project: BlogProject) -> PostPayload:
@@ -38,7 +47,7 @@ async def build_payload(db: AsyncSession, project: BlogProject) -> PostPayload:
     data = Path(img.file_path).read_bytes() if img and Path(img.file_path).exists() else None
     html = r.html if data is None else r.html.replace('src="/', 'src="/')  # cover uploaded separately for remote platforms
     html = html.split("</figure>", 1)[1] if data is not None and html.startswith("<figure>") else html
-    return PostPayload(title=ga.title, html=html, markdown=ga.body_markdown, slug=(seo.slug if seo else "") or str(project.id)[:8],
+    return PostPayload(title=ga.title, html=html, markdown=r.cited_markdown, slug=(seo.slug if seo else "") or str(project.id)[:8],
                        excerpt=ga.summary, category=(seo.category if seo else None) or project.category,
                        tags=(seo.tags if seo else []) or [], seo_title=seo.seo_title if seo else ga.title,
                        meta_description=seo.meta_description if seo else ga.summary, cover_image=data,
@@ -56,7 +65,38 @@ async def get_adapter(db: AsyncSession, user_id: str, account_id: str | None) ->
         if not (acc.base_url and acc.username and secret):
             raise AppError("WordPress account is missing URL, username or application password", code="account_incomplete", status_code=422)
         return WordPressPublisher(acc.base_url, acc.username, secret), acc.id, "wordpress"
+    if acc.platform == "kthedev":
+        raw = decrypt_secret(acc.encrypted_secret) if acc.encrypted_secret else None
+        try:
+            cfg = json.loads(raw) if raw else {}
+        except ValueError:
+            cfg = {}
+        if not (acc.base_url and acc.username and cfg.get("password") and cfg.get("publishable_key")):
+            raise AppError("kthedev.com account is missing the Supabase URL, email, password or publishable key",
+                           code="account_incomplete", status_code=422)
+        return (KthedevPublisher(acc.base_url, acc.username, cfg["password"], cfg["publishable_key"], cfg.get("site_url")),
+                acc.id, "kthedev")
+    if acc.platform in ("ghost", "devto", "hashnode"):
+        secret = decrypt_secret(acc.encrypted_secret) if acc.encrypted_secret else None
+        if not (acc.base_url and secret):
+            raise AppError("This account is missing its URL or API key", code="account_incomplete", status_code=422)
+        if acc.platform == "ghost":
+            return GhostPublisher(acc.base_url, secret), acc.id, "ghost"
+        if acc.platform == "devto":
+            return DevtoPublisher(secret, acc.base_url), acc.id, "devto"
+        return HashnodePublisher(secret, acc.base_url), acc.id, "hashnode"
+    if acc.platform == "webhook":
+        secret = decrypt_secret(acc.encrypted_secret) if acc.encrypted_secret else None
+        if not (acc.base_url and secret):
+            raise AppError("Website connection is missing its endpoint URL or signing secret", code="account_incomplete", status_code=422)
+        return WebhookPublisher(acc.base_url, secret), acc.id, "webhook"
     return NativePublisher(), "native", "native"
+
+
+def _drafts_only(platform: str) -> None:
+    if platform in DRAFT_ONLY_PLATFORMS:
+        raise AppError("This destination accepts drafts only: send it as a draft, then publish it from the site's admin.",
+                       code="drafts_only", status_code=422)
 
 
 async def _guard(db: AsyncSession, project: BlogProject, *, confirm: bool, draft: bool) -> dict:
@@ -92,6 +132,8 @@ async def publish_now(db: AsyncSession, project: BlogProject, user: User, *, acc
                       confirm: bool, republish: bool = False) -> PublishedPost:
     await _guard(db, project, confirm=confirm, draft=draft)
     _, account_key, platform = await get_adapter(db, user.id, account_id)
+    if not draft:
+        _drafts_only(platform)
     prior = (await db.execute(select(PublishedPost).where(PublishedPost.project_id == project.id,
                                                           PublishedPost.account_key == account_key))).scalar_one_or_none()
     if prior and prior.state == "published" and not republish and not draft:
@@ -130,6 +172,8 @@ async def unpublish(db: AsyncSession, project: BlogProject, user: User, account_
     except PublishError as e:
         raise AppError(f"Unpublish failed: {e}", code="unpublish_failed", status_code=502) from e
     post.state = "unpublished"
+    if getattr(adapter, "unpublish_deletes", False):  # e.g. Hashnode: the remote post is gone, next publish creates a new one
+        post.external_id, post.url = None, None
     project.status, project.workflow_stage = "approved", "unpublished"
     db.add(AuditLog(user_id=user.id, action="unpublish", entity="blog", entity_id=project.id, created_at=utcnow()))
     await db.flush()
@@ -141,6 +185,7 @@ async def schedule(db: AsyncSession, project: BlogProject, user: User, *, when, 
     if when <= utcnow() + timedelta(seconds=30):
         raise AppError("Scheduled time must be in the future", code="invalid_schedule", status_code=422)
     _, _, platform = await get_adapter(db, user.id, account_id)
+    _drafts_only(platform)
     pending = (await db.execute(select(PublishingJob).where(PublishingJob.project_id == project.id,
                                                             PublishingJob.status == "pending"))).scalars().first()
     if pending:  # change the scheduled time instead of creating a duplicate

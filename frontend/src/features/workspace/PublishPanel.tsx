@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Alert, Badge, Button, Card, Field, Input, Select, Spinner, cx, fmtDateTime, useToast } from "@/components/ui";
 import { useAsync } from "@/hooks/useAsync";
 import { ApiError, del, get, post } from "@/lib/api";
+import { PLATFORM_NAMES } from "@/features/settings/ConnectPlatform";
 import type { Blog, PublishedPost, PublishingAccount, PublishingJob, Validation } from "@/types/api";
 
 async function download(blogId: string, format: "md" | "html" | "pdf") {
@@ -22,7 +23,7 @@ export function PublishPanel({ blog, onChange }: { blog: Blog; onChange: () => v
   const acct = account || null;
   const platform = accounts.data?.items.find((a) => a.id === acct)?.platform ?? "native";
   const draftsOnly = platform === "kthedev"; // published from the site's own admin, never from here
-  const where = platform === "kthedev" ? "kthedev.com" : "WordPress";
+  const where = platform === "webhook" ? "your website" : platform === "kthedev" ? "kthedev.com" : PLATFORM_NAMES[platform] ?? platform;
   async function run(fn: () => Promise<unknown>, ok: string) {
     setBusy(true);
     try { await fn(); toast("ok", ok); setConfirmed(false); onChange(); await Promise.all([pubs.reload(), jobs.reload(), ready.reload()]); }
@@ -43,12 +44,13 @@ export function PublishPanel({ blog, onChange }: { blog: Blog; onChange: () => v
               <span><span className="sr-only">{c.passed ? "Passed" : c.severity === "critical" ? "Failed (critical)" : "Warning"}: </span>{c.label}{!c.passed && c.detail && <span className="block text-xs text-ink-faint">{c.detail}</span>}</span></li>))}</ul>
         </Card>
         <Card title="Publish">
-          <Field label="Destination">{(id) => <Select id={id} value={account} onChange={(e) => setAccount(e.target.value)}><option value="">BlogFlow (native)</option>{accounts.data?.items.map((a) => <option key={a.id} value={a.id}>{a.label} · {a.platform === "kthedev" ? "kthedev.com (drafts)" : "WordPress"}</option>)}</Select>}</Field>
+          <Field label="Destination">{(id) => <Select id={id} value={account} onChange={(e) => setAccount(e.target.value)}><option value="">BlogFlow (native)</option>{accounts.data?.items.map((a) => <option key={a.id} value={a.id}>{a.label} · {PLATFORM_NAMES[a.platform] ?? a.platform}</option>)}</Select>}</Field>
+          <p className="mt-1 text-xs text-ink-faint">Want it on your own site? <a className="text-accent underline" href="/settings">Connect your website</a> once, then pick it here.</p>
           <label className="mt-3 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /><span>I have reviewed this article and approve it for publication. <span className="text-ink-faint">AI-generated content is never published without this.</span></span></label>
           <div className="mt-3 flex flex-wrap gap-2">
             {!draftsOnly && <Button variant="primary" loading={busy} disabled={!confirmed || !r.ready} onClick={() => run(() => post(`/blogs/${blog.id}/publish`, { confirm: true, account_id: acct, republish: !!published }), published ? "Republished" : "Published")}>{published ? "Republish" : "Publish now"}</Button>}
             {acct && <Button variant={draftsOnly ? "primary" : undefined} loading={busy} disabled={!confirmed} onClick={() => run(() => post(`/blogs/${blog.id}/publish`, { confirm: true, account_id: acct, draft: true }), `Sent to ${where} as a draft`)}>{draftsOnly ? (sentDraft ? "Update draft on kthedev.com" : "Send as draft to kthedev.com") : "Publish as draft"}</Button>}
-            {published && <Button variant="danger" loading={busy} onClick={() => run(() => post(`/blogs/${blog.id}/unpublish`, { account_id: acct }), "Unpublished")}>Unpublish</Button>}
+            {published && <Button variant="danger" loading={busy} onClick={() => { if (platform !== "hashnode" || window.confirm("Hashnode cannot unpublish posts: this DELETES the post on Hashnode (BlogFlow keeps your article). Continue?")) void run(() => post(`/blogs/${blog.id}/unpublish`, { account_id: acct }), platform === "hashnode" ? "Removed from Hashnode" : "Unpublished"); }}>{platform === "hashnode" ? "Remove from Hashnode" : "Unpublish"}</Button>}
           </div>
           {draftsOnly && <p className="mt-3 text-sm text-ink-soft">kthedev.com only receives drafts. Publish or schedule it from the site admin. Once it is live there, BlogFlow will not overwrite it.</p>}
           {sentDraft?.url && <p className="mt-2 text-sm">Draft is in <a className="text-accent underline" href={sentDraft.url} target="_blank" rel="noopener noreferrer">the site admin → Blog</a></p>}

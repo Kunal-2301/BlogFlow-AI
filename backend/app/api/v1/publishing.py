@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import html
+import json
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Query
@@ -88,15 +89,22 @@ async def jobs(db: DB, user: CurrentUser, status: str | None = None, upcoming: b
 
 # ───────── publishing accounts ─────────
 class AccountIn(BaseModel):
-    platform: str = Field(pattern="^wordpress$")
+    platform: str = Field(pattern="^(wordpress|kthedev|webhook|ghost|devto|hashnode)$")
     label: str = Field(min_length=1, max_length=120)
-    base_url: str = Field(max_length=500)
-    username: str = Field(max_length=200)
-    app_password: str = Field(min_length=4, max_length=200)
+    base_url: str = Field(max_length=500, description="WordPress site URL, the Supabase project URL for kthedev, "
+                                                      "or the receiving endpoint on your own website for webhook")
+    username: str = Field(default="", max_length=200, description="WordPress username, or the publisher account email for kthedev")
+    app_password: str = Field(default="", max_length=200, description="WordPress application password / kthedev password; "
+                                                                      "webhook: optional signing secret (generated if empty)")
+    publishable_key: str | None = Field(default=None, max_length=1000, description="kthedev only: Supabase publishable key")
+    site_url: str | None = Field(default=None, max_length=500, description="kthedev only: public site, for the admin link")
 
 
-def _acc(a: PublishingAccount) -> dict:
-    return {"id": a.id, "platform": a.platform, "label": a.label, "base_url": a.base_url, "username": a.username, "has_secret": bool(a.encrypted_secret)}
+def _acc(a: PublishingAccount, signing_secret: str | None = None) -> dict:
+    d = {"id": a.id, "platform": a.platform, "label": a.label, "base_url": a.base_url, "username": a.username, "has_secret": bool(a.encrypted_secret)}
+    if signing_secret:  # shown once, right after the website is connected
+        d["signing_secret"] = signing_secret
+    return d
 
 
 @router.get("/publishing/accounts")
@@ -113,11 +121,107 @@ async def add_account(body: AccountIn, db: DB, user: CurrentUser):
         await validate_url(body.base_url)
     except UnsafeURL as e:
         raise AppError(f"URL not allowed: {e}", code="unsafe_url", status_code=422) from e
+    secret = body.app_password
+    shown_secret = None
+    if body.platform in ("wordpress", "kthedev") and (not body.username or len(body.app_password) < 4):
+        raise AppError("Username and password are required for this platform", code="account_incomplete", status_code=422)
+    if body.platform == "ghost":
+        from app.publishing.ghost import check_admin_key
+        try:
+            check_admin_key(body.app_password)
+        except ValueError as e:
+            raise AppError(str(e), code="invalid_key", status_code=422) from e
+        secret = body.app_password.strip()
+    if body.platform in ("devto", "hashnode") and len(body.app_password.strip()) < 8:
+        raise AppError("Paste the API key / access token for this platform", code="invalid_key", status_code=422)
+    if body.platform == "hashnode":
+        from app.publishing.hashnode import publication_host
+        try:
+            publication_host(body.base_url)
+        except ValueError as e:
+            raise AppError(str(e), code="invalid_url", status_code=422) from e
+    if body.platform in ("devto", "hashnode"):
+        secret = body.app_password.strip()
+    if body.platform == "webhook":
+        from app.publishing.webhook import new_signing_secret
+        if not body.base_url.startswith("https://"):
+            raise AppError("Your website endpoint must start with https://", code="unsafe_url", status_code=422)
+        if body.app_password and len(body.app_password) < 16:
+            raise AppError("A custom signing secret must be at least 16 characters", code="weak_secret", status_code=422)
+        secret = shown_secret = body.app_password or new_signing_secret()
+    if body.platform == "kthedev":
+        from app.publishing.kthedev import check_publishable_key
+        try:
+            check_publishable_key(body.publishable_key or "")
+        except ValueError as e:
+            raise AppError(str(e), code="invalid_key", status_code=422) from e
+        if body.site_url and not body.site_url.startswith("https://"):
+            raise AppError("Site URL must start with https://", code="unsafe_url", status_code=422)
+        secret = json.dumps({"password": body.app_password, "publishable_key": body.publishable_key.strip(),
+                             "site_url": (body.site_url or "").rstrip("/") or None})
     a = PublishingAccount(user_id=user.id, platform=body.platform, label=body.label, base_url=body.base_url.rstrip("/"),
-                          username=body.username, encrypted_secret=encrypt_secret(body.app_password))
+                          username=body.username or None, encrypted_secret=encrypt_secret(secret))
     db.add(a)
     await db.flush()
-    return _acc(a)
+    return _acc(a, shown_secret)
+
+
+class DetectIn(BaseModel):
+    url: str = Field(min_length=4, max_length=500)
+
+
+@router.post("/publishing/detect")
+async def detect_site(body: DetectIn, user: CurrentUser):
+    """Look at a website URL and say how BlogFlow can publish to it: WordPress (REST API) or the generic webhook."""
+    import re
+    from urllib.parse import urlparse
+
+    from app.core.errors import AppError
+    from app.security.ssrf import FetchError, UnsafeURL, safe_get
+    url = body.url.strip()
+    if "://" not in url:
+        url = "https://" + url
+    p = urlparse(url)
+    if p.scheme not in ("http", "https") or not p.hostname:
+        raise AppError("Enter a website address like https://example.com", code="invalid_url", status_code=422)
+    origin = f"{p.scheme}://{p.netloc}"
+    site_url = (origin + p.path).rstrip("/")
+    if p.hostname in ("dev.to", "www.dev.to"):
+        return {"platform": "devto", "reachable": True, "site_url": "https://dev.to"}
+    try:
+        res = await safe_get(site_url, max_bytes=2_000_000, accept_types=("text/html", "application/xhtml+xml"))
+    except UnsafeURL as e:
+        raise AppError(f"URL not allowed: {e}", code="unsafe_url", status_code=422) from e
+    except FetchError:
+        return {"platform": "webhook", "reachable": False, "site_url": site_url, "suggested_endpoint": f"{origin}/api/blogflow"}
+    head = res.body[:200_000].decode("utf-8", "ignore")
+    link = " ".join(v for k, v in res.headers.items() if k.lower() == "link")
+    if "api.w.org" in link or "/wp-content/" in head or "/wp-json/" in head:
+        return {"platform": "wordpress", "reachable": True, "site_url": site_url}
+    final = urlparse(res.url)
+    if re.search(r'<meta[^>]+name=["\']generator["\'][^>]+content=["\']Ghost', head, re.I):
+        return {"platform": "ghost", "reachable": True, "site_url": f"{final.scheme}://{final.netloc}"}
+    if (final.hostname or "").endswith(".hashnode.dev") or "cdn.hashnode.com" in head:
+        return {"platform": "hashnode", "reachable": True, "site_url": f"{final.scheme}://{final.netloc}"}
+    return {"platform": "webhook", "reachable": True, "site_url": site_url,
+            "suggested_endpoint": f"{urlparse(res.url).scheme}://{urlparse(res.url).netloc}/api/blogflow"}
+
+
+@router.post("/publishing/accounts/{account_id}/test")
+async def test_account(account_id: str, db: DB, user: CurrentUser):
+    from app.core.errors import AppError
+    from app.publishing.base import PublishError
+    a = await db.get(PublishingAccount, account_id)
+    if not a or a.user_id != user.id:
+        raise NotFound("Account not found")
+    adapter, _, _ = await svc.get_adapter(db, user.id, a.id)
+    if not hasattr(adapter, "test"):
+        raise AppError("Connection test is not available for this platform", code="not_supported", status_code=422)
+    try:
+        await adapter.test()
+    except PublishError as e:
+        raise AppError(f"Connection test failed: {e}", code="test_failed", status_code=502) from e
+    return {"ok": True}
 
 
 @router.delete("/publishing/accounts/{account_id}", status_code=204)

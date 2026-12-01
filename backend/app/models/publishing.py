@@ -11,7 +11,7 @@ from app.database.base import Base, IdMixin, TimestampMixin
 class PublishingAccount(Base, IdMixin, TimestampMixin):
     __tablename__ = "publishing_accounts"
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    platform: Mapped[str] = mapped_column(String(24))  # native | wordpress
+    platform: Mapped[str] = mapped_column(String(24))  # native | wordpress | kthedev
     label: Mapped[str] = mapped_column(String(120))
     base_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     username: Mapped[str | None] = mapped_column(String(200), nullable=True)

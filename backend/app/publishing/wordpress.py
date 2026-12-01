@@ -63,6 +63,21 @@ class WordPressPublisher:
             if not self._client:
                 await c.aclose()
 
+    async def test(self) -> None:
+        """Checks the URL, the credentials and that the account can write posts."""
+        try:
+            await validate_url(self.base)
+        except UnsafeURL as e:
+            raise PublishError(f"WordPress URL not allowed: {e}") from e
+        c = self._client or httpx.AsyncClient(timeout=30)
+        try:
+            me = (await self._req(c, "GET", "/users/me", params={"context": "edit"})).json()
+            if not (me.get("capabilities") or {}).get("publish_posts", True):
+                raise PublishError("This WordPress user cannot publish posts (needs the Author role or higher)")
+        finally:
+            if not self._client:
+                await c.aclose()
+
     async def unpublish(self, external_id: str | None) -> None:
         if not external_id:
             return

@@ -52,5 +52,6 @@ export interface Version { version: number; origin: string; note: string | null;
 export interface RewriteResult { original: string; suggestion: string; warnings: string[]; applied: false }
 export interface PublishedPost { id: string; platform: string; state: string; url: string | null; external_id: string | null; published_at: string | null }
 export interface PublishingJob { id: string; blog_id: string; title: string; platform: string; mode: string; status: string; scheduled_for: string | null; attempts: number; error: string | null }
-export interface PublishingAccount { id: string; platform: string; label: string; base_url: string; username: string; has_secret: boolean }
+export interface PublishingAccount { id: string; platform: string; label: string; base_url: string; username: string | null; has_secret: boolean; signing_secret?: string }
+export interface SiteDetection { platform: "wordpress" | "webhook" | "ghost" | "devto" | "hashnode"; reachable: boolean; site_url: string; suggested_endpoint?: string }
 export interface ApiErrorBody { error: { code: string; message: string; details?: unknown } }

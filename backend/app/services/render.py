@@ -45,6 +45,7 @@ class Rendered:
     references: list[Reference]
     word_count: int
     reading_minutes: int
+    cited_markdown: str = ""  # body with [n] citations + References (no H1), for Markdown destinations
 
 
 def slug_id(s: str) -> str:
@@ -99,12 +100,18 @@ async def render_project(db: AsyncSession, project_id: str, *, media_base: str =
                                   s.published_at.date().isoformat() if s.published_at else None, s.date_status))
     r = render_markdown(ga.body_markdown, ga.title, key_to_num, refs, f"{media_base}/{img.id}" if img else None,
                         img.alt_text if img else "")
+    r.cited_markdown = markdown_body(ga, refs, key_to_num)
     return r, ga, seo
 
 
 def to_markdown_export(ga: GeneratedArticle, refs: list[Reference], key_to_num: dict[str, int]) -> str:
+    return f"# {ga.title}\n\n" + markdown_body(ga, refs, key_to_num)
+
+
+def markdown_body(ga: GeneratedArticle, refs: list[Reference], key_to_num: dict[str, int]) -> str:
+    """Article body with numbered [n] citations and a References list, without the H1 title."""
     body = _CITE.sub(lambda m: f"[{key_to_num[m.group(1)]}]" if m.group(1) in key_to_num else "", ga.body_markdown)
-    lines = [f"# {ga.title}", "", body.strip(), ""]
+    lines = [body.strip(), ""]
     if refs:
         lines += ["## References", ""] + [f"{r.number}. {r.publisher + ' — ' if r.publisher else ''}[{r.title}]({r.url})"
                                            + (f" ({r.published})" if r.published else " (publication date unknown)") for r in refs]

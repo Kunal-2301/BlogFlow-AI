@@ -3,6 +3,8 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Alert, Badge, Button, Card, Field, Input, Select, Spinner, useToast } from "@/components/ui";
 import { ApiError, del, get, post, put } from "@/lib/api";
+import { type BlogPlatform, ConnectPlatform } from "@/features/settings/ConnectPlatform";
+import { ConnectWebsite } from "@/features/settings/ConnectWebsite";
 import type { PublishingAccount } from "@/types/api";
 
 interface Provider { kind: string; name: string; model: string | null; is_default: boolean; api_key: string | null }
@@ -29,7 +31,7 @@ function SettingsInner() {
   const [v, setV] = useState<View | null>(null); const [accts, setAccts] = useState<PublishingAccount[]>([]);
   const [wp, setWp] = useState({ label: "", base_url: "", username: "", app_password: "" }); const [busy, setBusy] = useState(false);
   const emptyKt = { label: "kthedev.com", base_url: "", username: "", app_password: "", publishable_key: "", site_url: "https://www.kthedev.com" };
-  const [kt, setKt] = useState(emptyKt);
+  const [kt, setKt] = useState(emptyKt); const [preset, setPreset] = useState<{ platform: BlogPlatform; url: string; n: number } | null>(null);
   useEffect(() => { void get<View>("/settings").then(setV); void get<{ items: PublishingAccount[] }>("/publishing/accounts").then((r) => setAccts(r.items)); }, []);
   if (!v) return <div className="py-16 text-center"><Spinner size={22} /></div>;
   const p = v.preferences;
@@ -50,7 +52,13 @@ function SettingsInner() {
           <Field label="Monthly budget limit (USD)" hint="Runs that would exceed it are blocked. Empty = no limit.">{(id, d) => <Input id={id} aria-describedby={d} type="number" step="1" min={0} defaultValue={p.budget_limit_usd ?? ""} onBlur={(e) => savePrefs({ budget_limit_usd: e.target.value === "" ? null : Number(e.target.value) })} />}</Field>
         </div>
       </Card>
-      <Card title="WordPress sites">
+      <ConnectWebsite accounts={accts} onAdded={(a) => setAccts((x) => [...x, a])} onRemoved={(id) => setAccts((x) => x.filter((a) => a.id !== id))}
+        onDetected={(platform, site) => {
+          if (platform === "wordpress") { setWp((w) => ({ ...w, base_url: site, label: w.label || new URL(site).hostname })); document.getElementById("wordpress-card")?.scrollIntoView({ behavior: "smooth" }); return; }
+          setPreset({ platform, url: site, n: Date.now() }); document.getElementById("platforms-card")?.scrollIntoView({ behavior: "smooth" });
+        }} />
+      <div id="platforms-card"><ConnectPlatform accounts={accts} preset={preset} onAdded={(a) => setAccts((x) => [...x, a])} onRemoved={(id) => setAccts((x) => x.filter((a) => a.id !== id))} /></div>
+      <div id="wordpress-card"><Card title="WordPress sites">
         <ul className="mb-3 space-y-1 text-sm">{accts.filter((a) => a.platform === "wordpress").map((a) => <li key={a.id} className="flex items-center justify-between"><span>{a.label} <span className="text-ink-faint">· {a.base_url} · {a.username}</span></span><Button variant="ghost" onClick={async () => { await del(`/publishing/accounts/${a.id}`); setAccts(accts.filter((x) => x.id !== a.id)); }}>Remove</Button></li>)}{!accts.some((a) => a.platform === "wordpress") && <li className="text-ink-faint">No sites connected.</li>}</ul>
         <div className="grid gap-3 md:grid-cols-2">
           <Field label="Label">{(id) => <Input id={id} value={wp.label} onChange={(e) => setWp({ ...wp, label: e.target.value })} />}</Field>
@@ -59,7 +67,7 @@ function SettingsInner() {
           <Field label="Application password" hint="Create one in WordPress → Users → Profile.">{(id, d) => <Input id={id} aria-describedby={d} type="password" autoComplete="off" value={wp.app_password} onChange={(e) => setWp({ ...wp, app_password: e.target.value })} />}</Field>
         </div>
         <Button className="mt-3" loading={busy} disabled={!wp.label || !wp.base_url || !wp.username || wp.app_password.length < 4} onClick={async () => { setBusy(true); try { const a = await post<PublishingAccount>("/publishing/accounts", { platform: "wordpress", ...wp }); setAccts([...accts, a]); setWp({ label: "", base_url: "", username: "", app_password: "" }); toast("ok", "Site connected"); } catch (e) { toast("danger", e instanceof ApiError ? e.message : "Failed"); } finally { setBusy(false); } }}>Connect site</Button>
-      </Card>
+      </Card></div>
       <Card title="kthedev.com (portfolio blog)">
         <p className="mb-3 text-sm text-ink-soft">Sends posts to the portfolio&apos;s Supabase as <strong>drafts only</strong>. Review and publish them in the site admin (/admin → Blog). Use a dedicated admin account for BlogFlow and the <em>publishable</em> key; secret keys are refused.</p>
         <ul className="mb-3 space-y-1 text-sm">{accts.filter((a) => a.platform === "kthedev").map((a) => <li key={a.id} className="flex items-center justify-between"><span>{a.label} <span className="text-ink-faint">· {a.base_url} · {a.username}</span></span><Button variant="ghost" onClick={async () => { await del(`/publishing/accounts/${a.id}`); setAccts(accts.filter((x) => x.id !== a.id)); }}>Remove</Button></li>)}{!accts.some((a) => a.platform === "kthedev") && <li className="text-ink-faint">Not connected.</li>}</ul>
