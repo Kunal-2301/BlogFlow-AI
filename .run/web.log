@@ -1,0 +1,140 @@
+
+> blogflow-frontend@0.1.0 dev
+> next dev -p 3000
+
+▲ Next.js 16.4.6 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://192.168.1.26:3000
+✓ Ready in 452ms
+✓ Running next.config.mjs took 20ms
+
+✓ Generated AGENTS.md for AI agents. Set `agentRules: false` in next.config to disable.
+○ Compiling /login ...
+ GET /login 200 in 408ms (next.js: 220ms, application-code: 187ms)
+ GET / 200 in 177ms (next.js: 50ms, application-code: 127ms)
+ GET /login 200 in 30ms (next.js: 3ms, application-code: 27ms)
+ GET /register 200 in 44ms (next.js: 15ms, application-code: 29ms)
+ GET /settings?welcome=1 200 in 53ms (next.js: 16ms, application-code: 37ms)
+ GET /analytics 200 in 34ms (next.js: 10ms, application-code: 25ms)
+ GET / 200 in 11ms (next.js: 1.2ms, application-code: 10ms)
+ GET /blogs/new 200 in 16ms (next.js: 5ms, application-code: 11ms)
+ GET /blogs/df7e8bbc-dd9e-4503-979e-98c9a3935bd1 200 in 657ms (next.js: 629ms, application-code: 28ms)
+ GET /docs 404 in 736ms (next.js: 687ms, application-code: 49ms)
+ GET /docs 404 in 48ms (next.js: 17ms, application-code: 31ms)
+ GET /docs 404 in 371ms (next.js: 328ms, application-code: 43ms)
+ GET /settings 200 in 28ms (next.js: 8ms, application-code: 20ms)
+ GET /blogs/new 200 in 23ms (next.js: 5ms, application-code: 18ms)
+ GET / 200 in 11ms (next.js: 1.1ms, application-code: 9ms)
+ GET /library 200 in 26ms (next.js: 10ms, application-code: 16ms)
+ GET /blogs/df7e8bbc-dd9e-4503-979e-98c9a3935bd1 200 in 20ms (next.js: 5ms, application-code: 15ms)
+ GET /settings 200 in 21ms (next.js: 3ms, application-code: 18ms)
+ GET /blogs/new 200 in 29ms (next.js: 7ms, application-code: 22ms)
+ GET / 200 in 12ms (next.js: 0.8ms, application-code: 11ms)
+ GET /library 200 in 20ms (next.js: 1.5ms, application-code: 18ms)
+ GET /blogs/df7e8bbc-dd9e-4503-979e-98c9a3935bd1 200 in 28ms (next.js: 10ms, application-code: 19ms)
+ GET /blogs/df7e8bbc-dd9e-4503-979e-98c9a3935bd1 200 in 180ms (next.js: 9ms, application-code: 171ms)
+ GET /settings 200 in 23ms (next.js: 4ms, application-code: 19ms)
+ GET /library 200 in 28ms (next.js: 3ms, application-code: 26ms)
+ GET /blogs/df7e8bbc-dd9e-4503-979e-98c9a3935bd1 200 in 23ms (next.js: 7ms, application-code: 16ms)
+ GET /settings 200 in 52ms (next.js: 11ms, application-code: 42ms)
+ GET /library 200 in 17ms (next.js: 1.7ms, application-code: 15ms)
+ GET /blogs/df7e8bbc-dd9e-4503-979e-98c9a3935bd1 200 in 17ms (next.js: 6ms, application-code: 11ms)
+Failed to proxy http://localhost:8000/api/v1/blogs/df7e8bbc-dd9e-4503-979e-98c9a3935bd1/research Error: read ECONNRESET
+    at ignore-listed frames {
+  errno: -54,
+  code: 'ECONNRESET',
+  syscall: 'read'
+}
+Error: read ECONNRESET
+    at ignore-listed frames {
+  errno: -54,
+  code: 'ECONNRESET',
+  syscall: 'read'
+}
+ GET /login 200 in 71ms (next.js: 6ms, application-code: 65ms)
+✓ Compiled in 255ms
+Failed to proxy http://localhost:8000/api/v1/blogs/df7e8bbc-dd9e-4503-979e-98c9a3935bd1/research Error: read ECONNRESET
+    at ignore-listed frames {
+  errno: -54,
+  code: 'ECONNRESET',
+  syscall: 'read'
+}
+Error: read ECONNRESET
+    at ignore-listed frames {
+  errno: -54,
+  code: 'ECONNRESET',
+  syscall: 'read'
+}
+Failed to proxy http://localhost:8000/api/v1/blogs/df7e8bbc-dd9e-4503-979e-98c9a3935bd1/research Error: read ECONNRESET
+    at ignore-listed frames {
+  errno: -54,
+  code: 'ECONNRESET',
+  syscall: 'read'
+}
+Error: read ECONNRESET
+    at ignore-listed frames {
+  errno: -54,
+  code: 'ECONNRESET',
+  syscall: 'read'
+}
+Failed to proxy http://localhost:8000/api/v1/blogs/df7e8bbc-dd9e-4503-979e-98c9a3935bd1 Error: read ECONNRESET
+    at ignore-listed frames {
+  errno: -54,
+  code: 'ECONNRESET',
+  syscall: 'read'
+}
+Error: read ECONNRESET
+    at ignore-listed frames {
+  errno: -54,
+  code: 'ECONNRESET',
+  syscall: 'read'
+}
+Failed to proxy http://localhost:8000/api/v1/blogs/df7e8bbc-dd9e-4503-979e-98c9a3935bd1 Error: socket hang up
+    at ignore-listed frames {
+  code: 'ECONNRESET'
+}
+Error: socket hang up
+    at ignore-listed frames {
+  code: 'ECONNRESET'
+}
+Failed to proxy http://localhost:8000/api/v1/blogs/df7e8bbc-dd9e-4503-979e-98c9a3935bd1/research Error: read ECONNRESET
+    at ignore-listed frames {
+  errno: -54,
+  code: 'ECONNRESET',
+  syscall: 'read'
+}
+Error: read ECONNRESET
+    at ignore-listed frames {
+  errno: -54,
+  code: 'ECONNRESET',
+  syscall: 'read'
+}
+Failed to proxy http://localhost:8000/api/v1/blogs/df7e8bbc-dd9e-4503-979e-98c9a3935bd1 Error: socket hang up
+    at ignore-listed frames {
+  code: 'ECONNRESET'
+}
+Error: socket hang up
+    at ignore-listed frames {
+  code: 'ECONNRESET'
+}
+✓ Compiled in 435ms
+✓ Compiled in 393ms
+⚠ Found a change in next.config.mjs. Restarting the server to apply the changes...
+▲ Next.js 16.4.6 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://192.168.1.26:3000
+✓ Ready in 439ms
+✓ Running next.config.mjs took 18ms
+
+ GET /blogs/df7e8bbc-dd9e-4503-979e-98c9a3935bd1 200 in 724ms (next.js: 452ms, application-code: 273ms)
+ GET /login 200 in 54ms (next.js: 9ms, application-code: 45ms)
+ GET /login 200 in 190ms (next.js: 33ms, application-code: 157ms)
+ GET /?u=spez 200 in 296ms (next.js: 122ms, application-code: 174ms)
+ GET / 200 in 419ms (next.js: 59ms, application-code: 360ms)
+ GET /login 200 in 51ms (next.js: 15ms, application-code: 35ms)
+ GET / 200 in 261ms (next.js: 13ms, application-code: 247ms)
+ GET /blogs/df7e8bbc-dd9e-4503-979e-98c9a3935bd1 200 in 43ms (next.js: 17ms, application-code: 25ms)
+ GET /blogs/new 200 in 46ms (next.js: 14ms, application-code: 32ms)
+ GET / 200 in 433ms (next.js: 78ms, application-code: 355ms)
+ GET /dashboard 404 in 1106ms (next.js: 926ms, application-code: 180ms)
+ GET / 200 in 119ms (next.js: 24ms, application-code: 95ms)

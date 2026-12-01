@@ -1,0 +1,55 @@
+# BlogFlow AI: docker compose up --build   (copy .env.example to .env first)
+x-backend: &backend
+  build: ./backend
+  env_file: [{path: .env, required: false}]
+  environment: &backend-env
+    BLOGFLOW_ENV: production
+    BLOGFLOW_DATABASE_URL: postgresql+asyncpg://blogflow:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/blogflow
+    BLOGFLOW_CHECKPOINT_URL: postgresql://blogflow:${POSTGRES_PASSWORD}@postgres:5432/blogflow
+    BLOGFLOW_REDIS_URL: redis://redis:6379/0
+    BLOGFLOW_MEDIA_DIR: /data/media
+    BLOGFLOW_CORS_ORIGINS: '["http://localhost:3000"]'
+  volumes: [media:/data/media]
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: {POSTGRES_USER: blogflow, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", POSTGRES_DB: blogflow}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U blogflow"], interval: 5s, timeout: 3s, retries: 10}
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 10}
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+  backend:
+    <<: *backend
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    ports: ["8000:8000"]
+    restart: unless-stopped
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    restart: unless-stopped
+    healthcheck: {disable: true}
+  frontend:
+    build: {context: ./frontend, args: {BACKEND_URL: "http://backend:8000"}}
+    depends_on: {backend: {condition: service_healthy}}
+    ports: ["3000:3000"]
+    restart: unless-stopped
+
+volumes: {pgdata: {}, redisdata: {}, media: {}}

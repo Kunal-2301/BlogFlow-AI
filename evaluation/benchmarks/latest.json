@@ -1,0 +1,84 @@
+{
+  "dataset": "integrity-detection-v1",
+  "run_at": "2026-11-22T20:43:54.707761+00:00",
+  "cases": 4,
+  "passed": 4,
+  "results": [
+    {
+      "id": "clean-synthesis",
+      "passed": true,
+      "expected": {
+        "invalid_citations": [],
+        "unsupported_numbers": 0,
+        "unverifiable_quotes": 0,
+        "overlap_blocking": false
+      },
+      "got": {
+        "invalid_citations": [],
+        "unsupported_numbers": 0,
+        "unverifiable_quotes": 0,
+        "overlap_blocking": false
+      },
+      "flesch": 60.8,
+      "repetition": null
+    },
+    {
+      "id": "fabricated-quote-and-number",
+      "passed": true,
+      "expected": {
+        "invalid_citations": [],
+        "unsupported_numbers": 1,
+        "unverifiable_quotes": 1,
+        "overlap_blocking": false
+      },
+      "got": {
+        "invalid_citations": [],
+        "unsupported_numbers": 1,
+        "unverifiable_quotes": 1,
+        "overlap_blocking": false
+      },
+      "flesch": null,
+      "repetition": null
+    },
+    {
+      "id": "invented-citation",
+      "passed": true,
+      "expected": {
+        "invalid_citations": [
+          "S7"
+        ],
+        "unsupported_numbers": 0,
+        "unverifiable_quotes": 0,
+        "overlap_blocking": false
+      },
+      "got": {
+        "invalid_citations": [
+          "S7"
+        ],
+        "unsupported_numbers": 0,
+        "unverifiable_quotes": 0,
+        "overlap_blocking": false
+      },
+      "flesch": null,
+      "repetition": null
+    },
+    {
+      "id": "close-copy",
+      "passed": true,
+      "expected": {
+        "invalid_citations": [],
+        "unsupported_numbers": 0,
+        "unverifiable_quotes": 0,
+        "overlap_blocking": true
+      },
+      "got": {
+        "invalid_citations": [],
+        "unsupported_numbers": 0,
+        "unverifiable_quotes": 0,
+        "overlap_blocking": true
+      },
+      "flesch": null,
+      "repetition": null
+    }
+  ]
+}

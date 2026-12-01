@@ -1,0 +1,31 @@
+{
+  "name": "integrity-detection-v1",
+  "description": "Hand-written source texts and articles with KNOWN defects. Each case lists the detections the integrity guards must make. Reproducible and offline: no API keys, no network.",
+  "cases": [
+    {
+      "id": "clean-synthesis",
+      "sources": {"S1": "The consortium published its annual benchmark on 4 March. Median build time fell by 38% after teams adopted incremental compilation, while flaky test rates stayed flat across the sampled repositories.",
+                  "S2": "A separate survey of 900 maintainers found that 61% review automated changes manually before merging, citing accountability and security concerns as the main reasons."},
+      "article": "Build times are dropping where teams adopt incremental compilation: one benchmark reports a 38% fall in the median [S1]. That speed-up did not make tests less flaky in the same sample [S1]. Human review remains the norm, with a maintainer survey putting manual review of automated changes at 61% [S2].",
+      "expect": {"invalid_citations": [], "unsupported_numbers": 0, "unverifiable_quotes": 0, "overlap_blocking": false}
+    },
+    {
+      "id": "fabricated-quote-and-number",
+      "sources": {"S1": "The vendor announced a new release that adds streaming support and lowers cold start latency for most workloads."},
+      "article": "The release was celebrated by the vendor's CTO, who said \"this is the single biggest leap in the history of serverless computing\" at launch. Latency reportedly dropped by 82% [S1].",
+      "expect": {"invalid_citations": [], "unsupported_numbers": 1, "unverifiable_quotes": 1, "overlap_blocking": false}
+    },
+    {
+      "id": "invented-citation",
+      "sources": {"S1": "Researchers describe a retrieval method that improves answer grounding on long documents without retraining the underlying model."},
+      "article": "A retrieval approach can improve grounding on long documents without retraining [S1]. Independent labs have since replicated it [S7].",
+      "expect": {"invalid_citations": ["S7"], "unsupported_numbers": 0, "unverifiable_quotes": 0, "overlap_blocking": false}
+    },
+    {
+      "id": "close-copy",
+      "sources": {"S1": "Researchers describe a retrieval method that improves answer grounding on long documents without retraining the underlying model, and report consistent gains across three public benchmarks in their evaluation."},
+      "article": "Researchers describe a retrieval method that improves answer grounding on long documents without retraining the underlying model, and report consistent gains across three public benchmarks in their evaluation [S1].",
+      "expect": {"invalid_citations": [], "unsupported_numbers": 0, "unverifiable_quotes": 0, "overlap_blocking": true}
+    }
+  ]
+}
